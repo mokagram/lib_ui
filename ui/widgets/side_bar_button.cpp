@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/side_bar_button.h"
 
+#include "ui/mokagram_style.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
 #include "styles/style_widgets.h"
@@ -174,10 +175,11 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
 	const auto clip = e->rect();
 
+	const auto material = MokagramStyle::UseMaterial3();
 	const auto &bg = _active ? _st.textBgActive : _st.textBg;
 	// Mokagram: вкладка-пилюля вместо прямоугольника.
-	p.fillRect(clip, _st.textBg);
-	if (_active) {
+	p.fillRect(clip, material ? _st.textBg : bg);
+	if (_active && material) {
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
 		p.setBrush(_st.textBgActive);

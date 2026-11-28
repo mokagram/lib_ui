@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/fields/input_field.h"
 
+#include "ui/mokagram_style.h"
 #include "base/platform/base_platform_info.h"
 #include "base/qt_signal_producer.h"
 #include "base/qt/qt_common_adapters.h"
@@ -1991,7 +1992,9 @@ InputField::InputField(
 	}
 
 	// Mokagram: у скруглённого поля текст не липнет к краю.
-	if (_st.borderRadius > 0 && (_st.border || _st.borderActive)) {
+	if (MokagramStyle::UseMaterial3()
+		&& _st.borderRadius > 0
+		&& (_st.border || _st.borderActive)) {
 		_additionalMargins = QMargins(
 			std::max(0, std::min(14, _st.borderRadius) - _st.textMargins.left()),
 			0,
@@ -2942,7 +2945,9 @@ void InputField::paintSurrounding(
 		QRect clip,
 		float64 errorDegree,
 		float64 focusedDegree) {
-	if (_st.borderRadius > 0 && (_st.border || _st.borderActive)) {
+	if (MokagramStyle::UseMaterial3()
+		&& _st.borderRadius > 0
+		&& (_st.border || _st.borderActive)) {
 		paintRoundSurrounding(p, clip, errorDegree, focusedDegree);
 	} else {
 		paintFlatSurrounding(p, clip, errorDegree, focusedDegree);
@@ -2983,8 +2988,14 @@ void InputField::paintFlatSurrounding(
 	if (_st.textBg->c.alphaF() > 0.) {
 		p.fillRect(clip, _st.textBg);
 	}
-	if (_st.border) {
-		p.fillRect(0, height() - _st.border, width(), _st.border, _st.borderFg);
+	const auto border = (!MokagramStyle::UseMaterial3()
+		&& !_st.border
+		&& _st.borderActive
+		&& _st.borderRadius == st::defaultInputField.borderRadius)
+		? st::lineWidth
+		: _st.border;
+	if (border) {
+		p.fillRect(0, height() - border, width(), border, _st.borderFg);
 	}
 	const auto borderShownDegree = _a_borderShown.value(1.);
 	const auto borderOpacity = _a_borderOpacity.value(_borderVisible ? 1. : 0.);

@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/box_content_divider.h"
 
+#include "ui/mokagram_style.h"
 #include "styles/style_layers.h"
 #include "styles/style_widgets.h"
 #include "styles/palette.h"
@@ -23,13 +24,17 @@ BoxContentDivider::BoxContentDivider(
 : RpWidget(parent)
 , _st(st)
 , _parts(parts) {
-	setProperty("moka-break", true);
+	if (MokagramStyle::UseMaterial3()) {
+		setProperty("moka-break", true);
+	}
 	resize(width(), height);
 }
 
 void BoxContentDivider::paintEvent(QPaintEvent *e) {
 	// Mokagram: полос-разделителей нет, секции разделены зазорами.
-	return;
+	if (MokagramStyle::UseMaterial3()) {
+		return;
+	}
 	QPainter p(this);
 
 	p.fillRect(e->rect(), _st.bg);

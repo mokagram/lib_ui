@@ -6,6 +6,8 @@
 //
 #include "ui/layers/layer_widget.h"
 
+#include "ui/cached_special_layer_shadow_corners.h"
+#include "ui/mokagram_style.h"
 #include "ui/layers/box_layer_widget.h"
 #include "ui/widgets/shadow.h"
 #include "ui/image/image_prepare.h"
@@ -321,7 +323,34 @@ void LayerStackWidget::BackgroundWidget::paintEvent(QPaintEvent *e) {
 	if (_specialLayerCache.isNull() && !specialLayerBox.isEmpty()) {
 		// All cache images are taken together with their shadows,
 		// so we paint shadow only when there is no cache.
-		PaintSpecialLayerShadow(p, specialLayerBox);
+		if (MokagramStyle::UseMaterial3()) {
+			PaintSpecialLayerShadow(p, specialLayerBox);
+		} else {
+			auto sides = RectPart::Left | RectPart::Right;
+			const auto top = specialLayerBox.y() > 0;
+			const auto bottom = specialLayerBox.bottom() + 1 < height();
+			if (top) {
+				sides |= RectPart::Top;
+			}
+			if (bottom) {
+				sides |= RectPart::Bottom;
+			}
+			p.save();
+			if (top || bottom) {
+				const auto r = st::boxRadius;
+				p.setClipRegion(QRegion(rect())
+					- specialLayerBox.marginsRemoved(QMargins(r, 0, r, 0))
+					- specialLayerBox.marginsRemoved(QMargins(0, r, 0, r)));
+			}
+			Ui::Shadow::paint(
+				p,
+				specialLayerBox,
+				width(),
+				st::boxRoundShadow,
+				Ui::SpecialLayerShadowCorners(),
+				sides);
+			p.restore();
+		}
 	}
 
 	if (!layerBox.isEmpty() && !_specialLayerCache.isNull() && overSpecialOpacity < bgOpacity) {
@@ -332,8 +361,10 @@ void LayerStackWidget::BackgroundWidget::paintEvent(QPaintEvent *e) {
 		// rect above its cache with alpha_current opacity.
 		// Mokagram: углы окна скруглены (32), там слой не рисует ничего,
 		// поэтому в углах затемнение должно быть обычным, а не ослабленным.
-		const auto core = QRegion(specialLayerBox.marginsRemoved(QMargins(32, 0, 32, 0)))
-			+ QRegion(specialLayerBox.marginsRemoved(QMargins(0, 32, 0, 32)));
+		const auto core = MokagramStyle::UseMaterial3()
+			? (QRegion(specialLayerBox.marginsRemoved(QMargins(32, 0, 32, 0)))
+				+ QRegion(specialLayerBox.marginsRemoved(QMargins(0, 32, 0, 32))))
+			: QRegion(specialLayerBox);
 		const auto region = QRegion(bg) - core;
 		for (const auto &rect : region) {
 			p.fillRect(rect, st::layerBg);
@@ -594,7 +625,9 @@ void LayerStackWidget::setCacheImages() {
 		if (_specialLayer->y() + _specialLayer->height() < height()) {
 			sides |= RectPart::Bottom;
 		}
-		specialLayerCache = GrabSpecialLayerShadow(_specialLayer, sides);
+		specialLayerCache = MokagramStyle::UseMaterial3()
+			? GrabSpecialLayerShadow(_specialLayer, sides)
+			: Ui::Shadow::grab(_specialLayer, st::boxRoundShadow, sides);
 	}
 	auto layerCache = QPixmap();
 	if (auto layer = currentLayer()) {

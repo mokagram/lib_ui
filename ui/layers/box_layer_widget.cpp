@@ -6,6 +6,7 @@
 //
 #include "ui/layers/box_layer_widget.h"
 
+#include "ui/mokagram_style.h"
 #include "ui/effects/radial_animation.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -142,8 +143,8 @@ void BoxLayerWidget::paintEvent(QPaintEvent *e) {
 	Painter p(this);
 
 	// Mokagram: окно может запросить своё скругление (свойство moka-radius).
-	if (const auto custom = std::max(property("moka-radius").toInt(), 28);
-		custom > 0) {
+	if (MokagramStyle::UseMaterial3()) {
+		const auto custom = std::max(property("moka-radius").toInt(), 28);
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
 		p.setBrush(st().bg);

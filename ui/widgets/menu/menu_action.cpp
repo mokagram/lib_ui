@@ -207,7 +207,9 @@ QPoint Action::prepareRippleStartPosition() const {
 }
 
 QImage Action::prepareRippleMask() const {
-	return Ui::RippleAnimation::RoundRectMask(size(), size().height() / 2);
+	return MokagramStyle::UseMaterial3()
+		? Ui::RippleAnimation::RoundRectMask(size(), size().height() / 2)
+		: Ui::RippleAnimation::RectMask(size());
 }
 
 int Action::contentHeight() const {

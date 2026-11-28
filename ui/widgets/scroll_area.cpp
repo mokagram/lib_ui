@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/scroll_area.h"
 
+#include "ui/mokagram_style.h"
 #include "ui/widgets/scroll_math.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
@@ -291,7 +292,9 @@ void ScrollBar::setMoving(bool moving) {
 
 void ScrollBar::paintEvent(QPaintEvent *e) {
 	// Mokagram: полос прокрутки нет, прокрутка остаётся.
-	return;
+	if (MokagramStyle::UseMaterial3()) {
+		return;
+	}
 	if (!_bar.width() && !_bar.height()) {
 		hide();
 		return;

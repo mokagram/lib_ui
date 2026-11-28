@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/fields/masked_input_field.h"
 
+#include "ui/mokagram_style.h"
 #include "base/qt/qt_common_adapters.h"
 #include "ui/painter.h"
 #include "ui/widgets/popup_menu.h"
@@ -142,7 +143,9 @@ int MaskedInputField::borderAnimationStart() const {
 void MaskedInputField::setTextMargins(const QMargins &mrg) {
 	_textMargins = mrg;
 	// Mokagram: у скруглённого поля текст не липнет к краю.
-	if (_st.borderRadius > 0 && (_st.border || _st.borderActive)) {
+	if (MokagramStyle::UseMaterial3()
+		&& _st.borderRadius > 0
+		&& (_st.border || _st.borderActive)) {
 		_textMargins += QMargins(
 			std::max(0, std::min(14, _st.borderRadius) - mrg.left()),
 			0,
@@ -159,7 +162,9 @@ void MaskedInputField::paintEvent(QPaintEvent *e) {
 	auto r = rect().intersected(e->rect());
 	auto errorDegree = _a_error.value(_error ? 1. : 0.);
 	auto focusedDegree = _a_focused.value(_focused ? 1. : 0.);
-	if (_st.borderRadius > 0 && (_st.border || _st.borderActive)) {
+	if (MokagramStyle::UseMaterial3()
+		&& _st.borderRadius > 0
+		&& (_st.border || _st.borderActive)) {
 		const auto focused = focusedDegree;
 		auto hq = PainterHighQualityEnabler(p);
 		auto pen = anim::pen(_st.borderFg, _st.borderFgActive, focused);
