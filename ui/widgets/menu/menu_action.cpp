@@ -116,7 +116,12 @@ void Action::paint(Painter &p) {
 		RippleButton::paintRipple(p, 0, 0);
 	}
 	if (const auto icon = (selected ? _iconOver : _icon)) {
-		icon->paint(p, _st.itemIconPosition, width());
+		auto position = _st.itemIconPosition;
+		if (position == st::menuWithIcons.itemIconPosition
+			&& _st.itemPadding.left() == st::menuWithIcons.itemPadding.left()) {
+			position.setY((_height - icon->height()) / 2);
+		}
+		icon->paint(p, position, width());
 	}
 	p.setPen(selected ? _st.itemFgOver : (enabled ? _st.itemFg : _st.itemFgDisabled));
 	paintText(p);
