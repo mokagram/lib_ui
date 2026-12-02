@@ -128,10 +128,29 @@ private:
 	rpl::event_stream<ShadowVisibility> _shadowVisibilityChanged;
 };
 
+struct ScrollThumb {
+	int offset = 0;
+	int length = 0;
+	bool visible = false;
+};
+struct ScrollAreaBehavior {
+	Fn<ScrollThumb(int track, int viewport, int content, int maximum,
+		int position, int minimum, bool hidden)> thumb;
+	Fn<int(int from, int till, int maximum, int current, int viewport)> reveal;
+	Fn<int(int from, int pointerDelta, int maximum, int travel)> drag;
+	Fn<void(QPainter&, QRectF track, QRectF thumb, QColor background,
+		QColor foreground, double radius)> paint;
+};
+
 class ScrollArea : public RpWidgetBase<QScrollArea> {
 public:
 	using Parent = RpWidgetBase<QScrollArea>;
 	ScrollArea(QWidget *parent, const style::ScrollArea &st = st::defaultScrollArea, bool handleTouch = true);
+
+	using Thumb = ScrollThumb;
+	using Behavior = ScrollAreaBehavior;
+	// The behavior, when supplied, outlives this widget.
+	void setBehavior(const Behavior *behavior);
 
 	int scrollWidth() const;
 	int scrollHeight() const;
@@ -226,6 +245,9 @@ protected:
 	void scrollContentsBy(int dx, int dy) override;
 
 private:
+	friend class ScrollBar;
+	const Behavior *_behavior = nullptr;
+
 	void doSetOwnedWidget(object_ptr<QWidget> widget);
 	object_ptr<QWidget> doTakeWidget();
 

@@ -523,7 +523,12 @@ bool PopupMenu::insideSubmenuAim(QPoint position) const {
 		return (position.y() >= submenu.top())
 			&& (position.y() <= submenu.bottom());
 	}
-	return PointInTriangle(
+	const auto triangle = [&](QPoint point, QPoint apex, QPoint from, QPoint till) {
+		return (_behavior && _behavior->submenuAim)
+			? _behavior->submenuAim(point, apex, from, till)
+			: PointInTriangle(point, apex, from, till);
+	};
+	return triangle(
 		position,
 		_submenuAim->apex,
 		QPoint(edge, submenu.top()),
@@ -585,6 +590,9 @@ void PopupMenu::popupSubmenu(
 			: QMargins(st::lineWidth, 0, st::lineWidth, 0);
 		QPoint p(_inner.x() + (style::RightToLeft() ? padding.right() : (_inner.width() - padding.left())), _inner.y() + actionTop);
 		_activeSubmenu = submenu;
+		if (_behavior) {
+			submenu->setBehavior(_behavior);
+		}
 		_activeSubmenu->menu()->clearSelection();
 		_activeSubmenu->setAccessibleName(action->text());
 		if (_activeSubmenu->prepareGeometryFor(
@@ -621,7 +629,46 @@ bool PopupMenu::handleKeyPress(int key) {
 	if (_activeSubmenu) {
 		_activeSubmenu->handleKeyPress(key);
 		return true;
-	} else if (key == Qt::Key_Escape) {
+	}
+	if (_behavior && _behavior->key) {
+		const auto back = style::RightToLeft() ? Qt::Key_Right : Qt::Key_Left;
+		const auto forward = style::RightToLeft() ? Qt::Key_Left : Qt::Key_Right;
+		const auto command = (key == Qt::Key_Escape) ? Key::Escape
+			: (key == back) ? Key::Back
+			: (key == forward) ? Key::Forward
+			: (key == Qt::Key_Up) ? Key::Up
+			: (key == Qt::Key_Down) ? Key::Down
+			: Key::Other;
+		const auto selected = _menu->findSelectedAction();
+		const auto action = _behavior->key(command, _parent != nullptr,
+			selected && _submenus.contains(selected->action()));
+		switch (action) {
+		case KeyAction::Hide: hideMenu(false); return true;
+		case KeyAction::HideFast: hideMenu(true); return true;
+		case KeyAction::OpenChild:
+			selected->setClicked(Menu::TriggeredSource::Keyboard);
+			return false;
+		case KeyAction::SelectPrevious:
+		case KeyAction::SelectNext:
+			if (_behavior->navigate) {
+				auto enabled = std::vector<std::uint8_t>();
+				enabled.reserve(_menu->actions().size());
+				for (const auto action : _menu->actions()) {
+					enabled.push_back(action->isEnabled() && !action->isSeparator());
+				}
+				const auto target = _behavior->navigate(enabled,
+					selected ? selected->index() : -1,
+					action == KeyAction::SelectNext);
+				if (target >= 0) {
+					_menu->setSelected(target, false);
+				}
+				return true;
+			}
+			return false;
+		case KeyAction::Pass: return false;
+		}
+	}
+	if (key == Qt::Key_Escape) {
 		hideMenu(_parent ? true : false);
 		return true;
 	} else if (key == (style::RightToLeft() ? Qt::Key_Right : Qt::Key_Left)) {
@@ -1008,6 +1055,11 @@ QPoint PopupMenu::ConstrainToParentScreen(
 	return result;
 }
 
+void PopupMenu::setBehavior(const Behavior *behavior) {
+	_behavior = behavior;
+	_scroll->setBehavior(behavior ? behavior->scroll : nullptr);
+}
+
 void PopupMenu::popup(const QPoint &p) {
 	if (!empty() && prepareGeometryFor(p)) {
 		popupPrepared();
@@ -1163,6 +1215,27 @@ bool PopupMenu::prepareGeometryFor(
 	}
 #endif // Qt >= 6.11.0 && wayland && !DESKTOP_APP_DISABLE_PRIVATE_QT_API
 	const auto parentWidth = _parent ? _parent->inner().width() : 0;
+	if (_behavior && _behavior->place) {
+		const auto placed = _behavior->place({
+			.anchor = p,
+			.screen = r,
+			.window = size(),
+			.margins = _margins,
+			.extraPadding = _additionalMenuPadding,
+			.shadow = _boxShadow.extend(),
+			.topOffset = _padding.top() - _topShift,
+			.parentWidth = parentWidth,
+			.submenu = _parent != nullptr,
+			.rtl = style::RightToLeft(),
+			.forceLeft = forceLeft,
+			.forceTop = forceTop,
+			.forceRight = forceRight,
+			.forceBottom = forceBottom,
+		});
+		move(placed.point);
+		setOrigin(placed.origin);
+		return true;
+	}
 	if (style::RightToLeft()) {
 		const auto badLeft = !r.isNull() && w.x() - width() < r.x() - _margins.left();
 		if (forceRight || (badLeft && !forceLeft)) {

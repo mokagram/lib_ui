@@ -143,17 +143,33 @@ void ScrollBar::updateBar(bool force) {
 		_scrollMax = newMax;
 		area()->rangeChanged(oldMax, newMax, _vertical);
 	}
-	if (_vertical) {
-		const auto sh = area()->scrollHeight();
-		const auto rh = height();
-		auto h = sh ? int32((rh * int64(area()->height())) / sh) : 0;
-		if (_st->barHidden
-			|| h >= rh
-			|| !area()->scrollTopMax()
-			|| rh < _st->minHeight) {
-			if (!isHidden()) {
-				hide();
-			}
+	const auto track = _vertical ? height() : width();
+	const auto viewport = _vertical ? area()->height() : area()->width();
+	const auto content = _vertical ? area()->scrollHeight() : area()->scrollWidth();
+	const auto maximum = _vertical ? area()->scrollTopMax() : area()->scrollLeftMax();
+	const auto position = _vertical ? area()->scrollTop() : area()->scrollLeft();
+	const auto thumb = [&] {
+		if (const auto behavior = area()->_behavior; behavior && behavior->thumb) {
+			return behavior->thumb(track, viewport, content, maximum,
+				position, _st->minHeight, _st->barHidden);
+		}
+		auto length = content ? int((track * int64(viewport)) / content) : 0;
+		if (_st->barHidden || length >= track || !maximum || track < _st->minHeight) {
+			return ScrollArea::Thumb{};
+		}
+		length = std::max(length, _st->minHeight);
+		const auto travel = track - length;
+		return ScrollArea::Thumb{
+			std::min(int((travel * int64(position)) / maximum), travel),
+			length,
+			true,
+		};
+	}();
+	if (!thumb.visible) {
+		if (!isHidden()) {
+			hide();
+		}
+		if (_vertical) {
 			const auto newTopSh = (_st->topsh < 0);
 			const auto newBottomSh = (_st->bottomsh < 0);
 			if (newTopSh != _topSh || force) {
@@ -168,46 +184,12 @@ void ScrollBar::updateBar(bool force) {
 					.visible = (_bottomSh = newBottomSh),
 				});
 			}
-			return;
 		}
-
-		if (h <= _st->minHeight) {
-			h = _st->minHeight;
-		}
-		const auto stm = area()->scrollTopMax();
-		const auto y = stm
-			? std::min(
-				int32(((rh - h) * int64(area()->scrollTop())) / stm),
-				rh - h)
-			: 0;
-
-		newBar = QRect(_st->deltax, y, width() - 2 * _st->deltax, h);
-	} else {
-		const auto sw = area()->scrollWidth();
-		const auto rw = width();
-		auto w = sw ? int32((rw * int64(area()->width())) / sw) : 0;
-		if (_st->barHidden
-			|| w >= rw
-			|| !area()->scrollLeftMax()
-			|| rw < _st->minHeight) {
-			if (!isHidden()) {
-				hide();
-			}
-			return;
-		}
-
-		if (w <= _st->minHeight) {
-			w = _st->minHeight;
-		}
-		const auto slm = area()->scrollLeftMax();
-		const auto x = slm
-			? std::min(
-				int32(((rw - w) * int64(area()->scrollLeft())) / slm),
-				rw - w)
-			: 0;
-
-		newBar = QRect(x, _st->deltax, w, height() - 2 * _st->deltax);
+		return;
 	}
+	newBar = _vertical
+		? QRect(_st->deltax, thumb.offset, width() - 2 * _st->deltax, thumb.length)
+		: QRect(thumb.offset, _st->deltax, thumb.length, height() - 2 * _st->deltax);
 	if (newBar != _bar) {
 		_bar = newBar;
 		update();
@@ -314,6 +296,10 @@ void ScrollBar::paintEvent(QPaintEvent *e) {
 	const auto radius = (_st->round < 0)
 		? (std::min(outer.width(), outer.height()) / 2.)
 		: _st->round;
+	if (const auto behavior = area()->_behavior; behavior && behavior->paint) {
+		behavior->paint(p, outer, _bar, bg, bar, radius);
+		return;
+	}
 	if (radius) {
 		PainterHighQualityEnabler hq(p);
 		p.setBrush(bg);
@@ -357,12 +343,18 @@ void ScrollBar::leaveEventHook(QEvent *e) {
 void ScrollBar::mouseMoveEvent(QMouseEvent *e) {
 	setOverBar(_bar.contains(e->pos()));
 	if (_moving) {
-		int delta = 0, barDelta = _vertical ? (area()->height() - _bar.height()) : (area()->width() - _bar.width());
-		if (barDelta > 0) {
-			QPoint d = (e->globalPos() - _dragStart);
-			delta = int32((_vertical ? (d.y() * int64(area()->scrollTopMax())) : (d.x() * int64(area()->scrollLeftMax()))) / barDelta);
+		const auto travel = _vertical
+			? area()->height() - _bar.height()
+			: area()->width() - _bar.width();
+		const auto d = e->globalPos() - _dragStart;
+		const auto pointer = _vertical ? d.y() : d.x();
+		const auto maximum = _vertical ? area()->scrollTopMax() : area()->scrollLeftMax();
+		if (const auto behavior = area()->_behavior; behavior && behavior->drag) {
+			_connected->setValue(behavior->drag(_startFrom, pointer, maximum, travel));
+		} else {
+			const auto delta = (travel > 0) ? int((pointer * int64(maximum)) / travel) : 0;
+			_connected->setValue(_startFrom + delta);
 		}
-		_connected->setValue(_startFrom + delta);
 	}
 }
 
@@ -886,6 +878,9 @@ int ScrollArea::computeScrollToX(int toLeft, int toRight) {
 		SendPendingMoveResizeEvents(inner);
 	}
 	SendPendingMoveResizeEvents(this);
+	if (_behavior && _behavior->reveal) {
+		return _behavior->reveal(toLeft, toRight, scrollLeftMax(), scrollLeft(), width());
+	}
 	return ComputeScrollTo(
 		toLeft,
 		toRight,
@@ -900,6 +895,9 @@ int ScrollArea::computeScrollToY(int toTop, int toBottom) {
 		SendPendingMoveResizeEvents(inner);
 	}
 	SendPendingMoveResizeEvents(this);
+	if (_behavior && _behavior->reveal) {
+		return _behavior->reveal(toTop, toBottom, scrollTopMax(), scrollTop(), height());
+	}
 	return ComputeScrollTo(
 		toTop,
 		toBottom,
@@ -940,6 +938,11 @@ object_ptr<QWidget> ScrollArea::doTakeWidget() {
 }
 
 void ScrollArea::rangeChanged(int oldMax, int newMax, bool vertical) {
+}
+
+void ScrollArea::setBehavior(const Behavior *behavior) {
+	_behavior = behavior;
+	updateBars();
 }
 
 void ScrollArea::updateBars() {

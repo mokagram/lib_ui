@@ -24,6 +24,7 @@ struct MenuSeparator;
 namespace Ui {
 
 class ScrollArea;
+struct ScrollAreaBehavior;
 
 class PopupMenu : public RpWidget {
 public:
@@ -43,6 +44,43 @@ public:
 		LeftToRight,
 		RightToLeft,
 	};
+
+	struct Placement {
+		QPoint anchor;
+		QRect screen;
+		QSize window;
+		QMargins margins;
+		QMargins extraPadding;
+		QMargins shadow;
+		int topOffset = 0;
+		int parentWidth = 0;
+		bool submenu = false;
+		bool rtl = false;
+		bool forceLeft = false;
+		bool forceTop = false;
+		bool forceRight = false;
+		bool forceBottom = false;
+	};
+	struct Positioned {
+		QPoint point;
+		PanelAnimation::Origin origin = PanelAnimation::Origin::TopLeft;
+	};
+	enum class Key {
+		Other, Escape, Back, Forward, Up, Down,
+	};
+	enum class KeyAction {
+		Pass, Hide, HideFast, OpenChild, SelectPrevious, SelectNext,
+	};
+	struct Behavior {
+		Fn<Positioned(const Placement&)> place;
+		Fn<KeyAction(Key key, bool submenu, bool selectedHasChild)> key;
+		Fn<int(const std::vector<std::uint8_t>&, int selected, bool next)> navigate;
+		Fn<bool(QPoint pointer, QPoint apex, QPoint from, QPoint till)> submenuAim;
+		const ScrollAreaBehavior *scroll = nullptr;
+	};
+
+	// The behavior, when supplied, outlives the menu and its submenus.
+	void setBehavior(const Behavior *behavior);
 
 	PopupMenu(QWidget *parent, const style::PopupMenu &st = st::defaultPopupMenu);
 	PopupMenu(QWidget *parent, QMenu *menu, const style::PopupMenu &st = st::defaultPopupMenu);
@@ -222,6 +260,8 @@ private:
 		QWidget *parentActionWidget);
 	void showPrepared(TriggeredSource source);
 	void updateRoundingOverlay();
+
+	const Behavior *_behavior = nullptr;
 
 	const style::PopupMenu &_st;
 
