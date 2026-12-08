@@ -312,7 +312,10 @@ void LayerStackWidget::BackgroundWidget::paintEvent(QPaintEvent *e) {
 
 	p.setOpacity(bgOpacity);
 	auto overSpecialOpacity = (layerOpacity * specialLayerOpacity);
-	auto bg = myrtlrect(mainMenuRight, 0, width() - mainMenuRight, height());
+	// Mokagram: the backdrop is visible through the rounded main menu corners.
+	const auto bg = MokagramStyle::UseMaterial3()
+		? rect()
+		: myrtlrect(mainMenuRight, 0, width() - mainMenuRight, height());
 
 	if (_mainMenuCache.isNull() && mainMenuRight > 0) {
 		// All cache images are taken together with their shadows,
