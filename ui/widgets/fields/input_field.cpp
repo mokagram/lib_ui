@@ -2946,9 +2946,10 @@ void InputField::paintSurrounding(
 		QRect clip,
 		float64 errorDegree,
 		float64 focusedDegree) {
-	if (MokagramStyle::UseMaterial3()
-		&& _st.borderRadius > 0
-		&& (_st.border || _st.borderActive)) {
+	const auto rounded = MokagramStyle::UseMaterial3()
+		? (_st.border || _st.borderActive)
+		: (_st.border && !details::UsesMaterialFieldDefaults(_st));
+	if (_st.borderRadius > 0 && rounded) {
 		paintRoundSurrounding(p, clip, errorDegree, focusedDegree);
 	} else {
 		paintFlatSurrounding(p, clip, errorDegree, focusedDegree);
@@ -2962,14 +2963,15 @@ void InputField::paintRoundSurrounding(
 		float64 focusedDegree) {
 	const auto divide = _st.borderDenominator ? _st.borderDenominator : 1;
 	const auto border = _st.border / float64(divide);
-	const auto borderHalf = std::max(border, 1.5) / 2.;
+	const auto material = MokagramStyle::UseMaterial3();
+	const auto borderHalf = (material ? std::max(border, 1.5) : border) / 2.;
 	auto pen = anim::pen(_st.borderFg, _st.borderFgActive, focusedDegree);
-	// Mokagram: без рамки в покое, при фокусе тонкое акцентное кольцо.
-	const auto lineWidth = (border > 0.)
-		? border
-		: (_st.borderActive ? (1.5 * focusedDegree) : 0.);
+	// Mokagram: the MD3 field shows an accent ring only while focused.
+	const auto lineWidth = (material && border <= 0. && _st.borderActive)
+		? (1.5 * focusedDegree)
+		: border;
 	pen.setWidthF(lineWidth);
-	p.setPen((lineWidth > 0.) ? pen : QPen(Qt::NoPen));
+	p.setPen((!material || lineWidth > 0.) ? pen : QPen(Qt::NoPen));
 	p.setBrush(anim::brush(_st.textBg, _st.textBgActive, focusedDegree));
 
 	PainterHighQualityEnabler hq(p);
