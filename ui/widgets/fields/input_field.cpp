@@ -19,6 +19,7 @@
 #include "ui/basic_click_handlers.h"
 #include "ui/text/text_renderer.h" // kQuoteCollapsedLines
 #include "ui/widgets/fields/custom_field_object.h"
+#include "ui/widgets/fields/field_appearance.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/emoji_config.h"
@@ -2988,12 +2989,7 @@ void InputField::paintFlatSurrounding(
 	if (_st.textBg->c.alphaF() > 0.) {
 		p.fillRect(clip, _st.textBg);
 	}
-	const auto border = (!MokagramStyle::UseMaterial3()
-		&& !_st.border
-		&& _st.borderActive
-		&& _st.borderRadius == st::defaultInputField.borderRadius)
-		? st::lineWidth
-		: _st.border;
+	const auto border = details::FieldBorder(_st);
 	if (border) {
 		p.fillRect(0, height() - border, width(), border, _st.borderFg);
 	}
@@ -4256,7 +4252,7 @@ void InputField::highlightMarkdown() {
 QMargins InputField::fullTextMargins() const {
 	const auto skip = int(base::SafeRound(
 		_inner->document()->documentMargin()));
-	return _st.textMargins
+	return details::FieldTextMargins(_st)
 		+ QMargins(skip, skip, skip, 0)
 		+ _additionalMargins
 		+ _customFontMargins;
@@ -6290,7 +6286,7 @@ void InputField::insertFromMimeDataInner(const QMimeData *source) {
 void InputField::resizeEvent(QResizeEvent *e) {
 	refreshPlaceholder(_placeholderFull.current());
 	_inner->setGeometry(rect().marginsRemoved(
-		_st.textMargins + _additionalMargins + _customFontMargins));
+		details::FieldTextMargins(_st) + _additionalMargins + _customFontMargins));
 	if (_spoilerOverlay) {
 		_spoilerOverlay->setGeometry(_inner->rect());
 	}
@@ -6300,7 +6296,7 @@ void InputField::resizeEvent(QResizeEvent *e) {
 }
 
 void InputField::refreshPlaceholder(const QString &text) {
-	const auto margins = _st.textMargins
+	const auto margins = details::FieldTextMargins(_st)
 		+ _st.placeholderMargins
 		+ _additionalMargins
 		+ _customFontMargins;
@@ -6454,7 +6450,7 @@ void AddLengthLimitLabel(
 	const auto maxSize = st::defaultInputFieldLimit.style.font->width(
 		kMinus + QString::number(allowExceed));
 	if (parent == field) {
-		const auto add = maxSize - field->st().textMargins.right();
+		const auto add = maxSize - details::FieldTextMargins(field->st()).right();
 		if (add > 0) {
 			field->setAdditionalMargins({ 0, 0, std::max(add, 0), 0 });
 		}

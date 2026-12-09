@@ -6,7 +6,7 @@
 //
 #include "ui/widgets/fields/masked_input_field.h"
 
-#include "ui/mokagram_style.h"
+#include "ui/widgets/fields/field_appearance.h"
 #include "base/qt/qt_common_adapters.h"
 #include "ui/painter.h"
 #include "ui/widgets/popup_menu.h"
@@ -100,7 +100,7 @@ MaskedInputField::MaskedInputField(
 	setContentsMargins(_textMargins + QMargins(-2, -1, -2, -1));
 	setFrame(false);
 
-	setTextMargins(_st.textMargins);
+	setTextMargins(details::FieldTextMargins(_st));
 
 	startPlaceholderAnimation();
 	startBorderAnimation();
@@ -181,28 +181,28 @@ void MaskedInputField::paintEvent(QPaintEvent *e) {
 		p.setPen(Qt::NoPen);
 		p.setBrush(Qt::NoBrush);
 	} else {
-	p.fillRect(r, _st.textBg);
-	if (_st.border) {
-		p.fillRect(0, height() - _st.border, width(), _st.border, _st.borderFg->b);
-	}
-	auto borderShownDegree = _a_borderShown.value(1.);
-	auto borderOpacity = _a_borderOpacity.value(_borderVisible ? 1. : 0.);
-	if (_st.borderActive && (borderOpacity > 0.)) {
-		auto borderStart = std::clamp(_borderAnimationStart, 0, width());
-		auto borderFrom
-			= int(base::SafeRound(borderStart * (1. - borderShownDegree)));
-		const auto borderRest = width() - borderStart;
-		const auto shownTo
-			= int(base::SafeRound(borderRest * borderShownDegree));
-		auto borderTo = borderStart + shownTo;
-		if (borderTo > borderFrom) {
-			auto borderFg = anim::brush(_st.borderFgActive, _st.borderFgError, errorDegree);
-			p.setOpacity(borderOpacity);
-			p.fillRect(borderFrom, height() - _st.borderActive, borderTo - borderFrom, _st.borderActive, borderFg);
-			p.setOpacity(1);
+		p.fillRect(r, _st.textBg);
+		const auto border = details::FieldBorder(_st);
+		if (border) {
+			p.fillRect(0, height() - border, width(), border, _st.borderFg);
 		}
-	}
-
+		auto borderShownDegree = _a_borderShown.value(1.);
+		auto borderOpacity = _a_borderOpacity.value(_borderVisible ? 1. : 0.);
+		if (_st.borderActive && (borderOpacity > 0.)) {
+			auto borderStart = std::clamp(_borderAnimationStart, 0, width());
+			auto borderFrom
+				= int(base::SafeRound(borderStart * (1. - borderShownDegree)));
+			const auto borderRest = width() - borderStart;
+			const auto shownTo
+				= int(base::SafeRound(borderRest * borderShownDegree));
+			auto borderTo = borderStart + shownTo;
+			if (borderTo > borderFrom) {
+				auto borderFg = anim::brush(_st.borderFgActive, _st.borderFgError, errorDegree);
+				p.setOpacity(borderOpacity);
+				p.fillRect(borderFrom, height() - _st.borderActive, borderTo - borderFrom, _st.borderActive, borderFg);
+				p.setOpacity(1);
+			}
+		}
 	}
 
 	p.setClipRect(r);
